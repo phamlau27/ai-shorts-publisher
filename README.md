@@ -19,5 +19,13 @@ Mẫu cấu trúc trống: `{"schema_version":1,"jobs":[]}`.
 
 - Test offline chạy khi push vào main.
 - Kiểm tra Drive thủ công, chỉ đọc dữ liệu, log chỉ số lượng và trạng thái.
-- YouTube, Facebook và chạy theo lịch: chưa bật. Sẽ kết nối OAuth/Page token, kiểm tra đúng kênh, chuẩn bị cơ chế lưu trạng thái chống đăng lặp và thử một video được duyệt rõ ràng trước khi bật cron.
+- YouTube: có workflow kiểm tra OAuth chỉ đọc. Facebook, đăng video thật và chạy theo lịch: chưa bật. Sẽ chuẩn bị cơ chế lưu trạng thái chống đăng lặp và thử một video được duyệt rõ ràng trước khi bật cron.
 - Không cần chạy Colab để worker hoạt động sau khi hoàn tất các bước tích hợp.
+
+## Kiểm tra YouTube API (AP.4)
+
+- Dùng OAuth Desktop app và quyền `youtube.readonly`, `youtube.upload`.
+- Lưu JSON authorized-user có refresh token vào secret `YOUTUBE_TOKEN_JSON` và ID kênh dự kiến vào `YOUTUBE_CHANNEL_ID`. Không lưu token trong repo.
+- Workflow **YouTube API - Read-only Check** chạy khi cập nhật mã kiểm tra trên main hoặc khi chạy thủ công. Chỉ làm mới token tại Google và gọi channels.list với mine=true. Kết quả không in token, thông tin kênh hoặc ID kênh.
+- Nếu response làm mới token không trả scope, chỉ xác nhận cấu hình scope và đọc kênh, chưa xác nhận độc lập quyền upload.
+- Không gửi yêu cầu upload, không sửa YouTube hoặc Google Drive. Không có cron. Token từ OAuth External Testing cần được xử lý trước khi vận hành dài hạn.

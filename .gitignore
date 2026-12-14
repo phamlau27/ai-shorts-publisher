@@ -1,0 +1,12 @@
+.env
+.env.*
+*.mp4
+*.mov
+*.key
+*.pem
+*credentials*.json
+*service-account*.json
+queue.json
+token*.json
+__pycache__/
+.venv/

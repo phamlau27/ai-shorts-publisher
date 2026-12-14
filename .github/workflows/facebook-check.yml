@@ -1,0 +1,38 @@
+name: Facebook API - Read-only Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - facebook_check.py
+      - test_facebook_check.py
+      - .github/workflows/facebook-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facebook-read-only-check
+  cancel-in-progress: false
+
+jobs:
+  facebook-check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Offline Facebook safety tests
+        run: python -m unittest -v test_facebook_check
+      - name: Install HTTPS client
+        run: python -m pip install 'requests==2.34.2'
+      - name: Check Page identity and read access (no upload)
+        env:
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+        run: python facebook_check.py

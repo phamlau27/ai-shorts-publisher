@@ -19,7 +19,7 @@ Mẫu cấu trúc trống: `{"schema_version":1,"jobs":[]}`.
 
 - Test offline chạy khi push vào main.
 - Kiểm tra Drive thủ công, chỉ đọc dữ liệu, log chỉ số lượng và trạng thái.
-- YouTube: có workflow kiểm tra OAuth chỉ đọc. Facebook, đăng video thật và chạy theo lịch: chưa bật. Sẽ chuẩn bị cơ chế lưu trạng thái chống đăng lặp và thử một video được duyệt rõ ràng trước khi bật cron.
+- YouTube và Facebook: có workflow kiểm tra kết nối chỉ đọc. Đăng video thật và chạy theo lịch: chưa bật. Sẽ chuẩn bị cơ chế lưu trạng thái chống đăng lặp và thử một video được duyệt rõ ràng trước khi bật cron.
 - Không cần chạy Colab để worker hoạt động sau khi hoàn tất các bước tích hợp.
 
 ## Kiểm tra YouTube API (AP.4)
@@ -29,3 +29,11 @@ Mẫu cấu trúc trống: `{"schema_version":1,"jobs":[]}`.
 - Workflow **YouTube API - Read-only Check** chạy khi cập nhật mã kiểm tra trên main hoặc khi chạy thủ công. Chỉ làm mới token tại Google và gọi channels.list với mine=true. Kết quả không in token, thông tin kênh hoặc ID kênh.
 - Nếu response làm mới token không trả scope, chỉ xác nhận cấu hình scope và đọc kênh, chưa xác nhận độc lập quyền upload.
 - Không gửi yêu cầu upload, không sửa YouTube hoặc Google Drive. Không có cron. Token từ OAuth External Testing cần được xử lý trước khi vận hành dài hạn.
+
+## Kiểm tra Facebook API (AP.5)
+
+- Dùng Page Access Token của Fanpage quản lý, không dùng User Access Token.
+- Tạo secret `FACEBOOK_PAGE_ACCESS_TOKEN` và `FACEBOOK_PAGE_ID`. Không lưu token hoặc ID thật trong repo hay log.
+- Workflow **Facebook API - Read-only Check** sử dụng Graph API v27.0, chỉ gọi GET /me và GET /me/published_posts (tối đa một ID, không phân trang). Xác minh đúng Page và khả năng đọc.
+- Kiểm tra quyền `pages_manage_posts` và hạn truy cập dữ liệu trong Meta Access Token Debugger riêng. Workflow không xác minh độc lập quyền tạo bài, không gọi endpoint đăng Reels. Token không có hạn hết hiệu lực vẫn có thể bị thu hồi hoặc hết hạn truy cập dữ liệu.
+- Không đăng video, không sửa Facebook hoặc Drive, không bật cron.

@@ -48,7 +48,7 @@ def parse_config(raw, channel_id):
     return key, channel_id.strip()
 
 
-def check_youtube(session, key, expected_channel):
+def authorize_youtube(session, key, expected_channel):
     # Always use the refresh token, even when a cached access token exists.
     response = session.post(
         TOKEN_URL,
@@ -99,7 +99,11 @@ def check_youtube(session, key, expected_channel):
             result["items"][0].get("id") == expected_channel,
             "Authenticated channel does not uniquely match YOUTUBE_CHANNEL_ID.")
     print("YOUTUBE CHANNEL MATCH: PASS", flush=True)
-    return scopes_reported
+    return token, scopes_reported
+
+
+def check_youtube(session, key, expected_channel):
+    return authorize_youtube(session, key, expected_channel)[1]
 
 
 def main():

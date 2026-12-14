@@ -1,0 +1,65 @@
+name: Cloud Publishing Engine
+on:
+  push:
+    branches: [main]
+    paths:
+      - cloud_engine.py
+      - publish_adapters.py
+      - test_cloud_engine.py
+      - .github/workflows/cloud-engine.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Dry run, verify dedicated state, sync status, or one explicitly approved upload
+        type: choice
+        options: [dry-run, state-check, status-check, publish-one]
+        default: dry-run
+      job_id:
+        description: Non-sensitive job ID (only for publish-one)
+        type: string
+        required: false
+      confirm:
+        description: Type PUBLISH for an explicitly authorized live upload
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-publisher-single-worker
+  cancel-in-progress: false
+
+jobs:
+  engine:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Offline safety tests
+        run: python -m unittest -v
+      - name: Install API clients
+        run: python -m pip install 'google-auth==2.63.5' 'requests==2.34.2'
+      - name: Install ffprobe if needed for authorized live upload
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish-one' && vars.LIVE_PUBLISHING_ENABLED == 'true' && inputs.confirm == 'PUBLISH'
+        run: command -v ffprobe >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Run cloud engine
+        env:
+          MODE: ${{ inputs.mode || 'dry-run' }}
+          JOB_ID: ${{ inputs.job_id }}
+          CONFIRM: ${{ inputs.confirm }}
+          LIVE_PUBLISHING_ENABLED: ${{ vars.LIVE_PUBLISHING_ENABLED }}
+          DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.DRIVE_SERVICE_ACCOUNT_JSON }}
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          DRIVE_STATE_FILE_ID: ${{ secrets.DRIVE_STATE_FILE_ID }}
+          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+        run: python cloud_engine.py "$MODE" --job-id="$JOB_ID" --confirm="$CONFIRM"

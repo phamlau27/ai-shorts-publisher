@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import Mock, patch
 from cloud_approval import approval_fingerprint, is_approved
-from cloud_scheduler import live_allowed, plan, tick
+from cloud_scheduler import live_allowed, plan, tick, CheckError
 from test_cloud_engine import JOB, FILES, ACCOUNTS, EMPTY, NOW
 
 class SchedulerTests(unittest.TestCase):
@@ -53,3 +53,21 @@ class SchedulerTests(unittest.TestCase):
         files = dict(FILES, **{"another.mp4":[dict(FILES[self.job["video"]][0],id="another")]})
         self.assertEqual(tick(Mock(),files,self.q,EMPTY,ACCOUNTS,NOW,True,Mock()),1)
         submit.assert_called_once()
+
+    def test_structured_title_blocked(self):
+        self.job["title"] = '{"source_language": "en"'
+        self.job["approval_fingerprint"] = approval_fingerprint(self.job)
+        ready, stats = plan(self.q, FILES, EMPTY, ACCOUNTS, NOW)
+        self.assertEqual(ready, [])
+        self.assertEqual(stats["blocked_metadata"], 1)
+
+    @patch("cloud_scheduler.submit_one")
+    @patch("cloud_scheduler.refresh_statuses", return_value=EMPTY)
+    def test_media_failure_isolated(self, status, submit):
+        job2 = dict(self.job, job_id="another", video="another.mp4", video_sha256="b"*64)
+        job2["approval_fingerprint"] = approval_fingerprint(job2)
+        self.q["jobs"].append(job2)
+        files = dict(FILES, **{"another.mp4":[dict(FILES[self.job["video"]][0],id="another")]})
+        submit.side_effect = [CheckError("Video outside conservative Facebook Reel format."), EMPTY]
+        self.assertEqual(tick(Mock(),files,self.q,EMPTY,ACCOUNTS,NOW,True,Mock()),1)
+        self.assertEqual(submit.call_count,2)

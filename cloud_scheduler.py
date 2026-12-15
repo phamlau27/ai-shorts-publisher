@@ -22,6 +22,9 @@ def plan(queue, files, state, accounts, now):
     stats["blocked_approval_fingerprint"] = sum(not is_approved(job) for job in eligible)
     stats["blocked_overdue"] = sum(is_approved(job) and
                                  now - utc_time(job["scheduled_at"]) > MAX_LATENESS for job in eligible)
+    safe = [job for job in ready if not job.get("title", "").lstrip().lstrip('"').lstrip().startswith(("{", "["))]
+    stats["blocked_metadata"] = len(ready) - len(safe)
+    ready = safe
     stats["scheduled_ready"] = len(ready)
     return ready, stats
 
@@ -36,12 +39,23 @@ def tick(store, files, queue, state, accounts, now, live, adapter_factory):
     if not jobs:
         print("SCHEDULED UPLOADS: 0 (no ready job)")
         return 0
-    job = jobs[0]
-    with tempfile.TemporaryDirectory(prefix="scheduled-publisher-") as tmp:
-        submit_one(store, state, job, files[job["video"]][0], adapter_factory(job["platform"]),
-                   Path(tmp) / "video.mp4")
-    print("SCHEDULED SUBMISSIONS: 1")
-    return 1
+    for job in jobs:
+        try:
+            with tempfile.TemporaryDirectory(prefix="scheduled-publisher-") as tmp:
+                submit_one(store, state, job, files[job["video"]][0], adapter_factory(job["platform"]),
+                           Path(tmp) / "video.mp4")
+        except CheckError as exc:
+            if str(exc) not in ("Video outside conservative Facebook Reel format.",
+                                "Video outside YouTube Shorts format.",
+                                "Invalid video properties.",
+                                "Cannot validate video media properties with ffprobe."):
+                raise
+            print("JOB SKIPPED (pre-upload media validation):", job["job_id"], str(exc), flush=True)
+            continue
+        print("SCHEDULED SUBMISSIONS: 1")
+        return 1
+    print("SCHEDULED SUBMISSIONS: 0 (media validation blocked)")
+    return 0
 
 def main():
     import requests

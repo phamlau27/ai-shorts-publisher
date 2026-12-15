@@ -17,6 +17,13 @@ class SchedulerTests(unittest.TestCase):
         for event, a, b in (("push","true","true"),("workflow_dispatch","true","true"),
                             ("schedule","true",""),("schedule","","true"),("schedule","false","false")):
             self.assertFalse(live_allowed(event,a,b))
+    def test_explicit_fallback_gates(self):
+        for event in ("push", "pull_request", "repository_dispatch", "workflow_dispatch", "schedule"):
+            for live in ("true", "false", ""):
+                for auto in ("true", "false", ""):
+                    for fallback in (None, "false", "true", "TRUE"):
+                        expected = live == auto == "true" and (event == "schedule" or (event == "workflow_dispatch" and fallback == "true"))
+                        self.assertEqual(live_allowed(event, live, auto, fallback), expected)
     def test_exact_metadata_approval(self):
         self.assertTrue(is_approved(self.job))
         self.assertEqual(len(plan(self.q,FILES,EMPTY,ACCOUNTS,NOW)[0]),1)

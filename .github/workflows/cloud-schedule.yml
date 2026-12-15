@@ -1,7 +1,7 @@
 name: Cloud Publisher - Scheduled Worker
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '2-57/5 * * * *'
   push:
     branches: [main]
     paths:
@@ -11,6 +11,12 @@ on:
       - test_cloud_approval.py
       - .github/workflows/cloud-schedule.yml
   workflow_dispatch:
+    inputs:
+      run_due:
+        description: 'Explicitly process one previously approved due job (false = read-only plan)'
+        type: boolean
+        default: false
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -27,6 +33,7 @@ jobs:
         env:
           LIVE_PUBLISHING_ENABLED: ${{ vars.LIVE_PUBLISHING_ENABLED }}
           CLOUD_SCHEDULED_UPLOADS_ENABLED: ${{ vars.CLOUD_SCHEDULED_UPLOADS_ENABLED }}
+          CLOUD_FALLBACK_REQUESTED: ${{ inputs.run_due }}
         shell: bash
         run: |
           live=false
@@ -35,12 +42,17 @@ jobs:
           [[ "$CLOUD_SCHEDULED_UPLOADS_ENABLED" =~ ^[[:space:]]*true[[:space:]]*$ ]] && auto=true
           printf 'live_config=%s\nauto_config=%s\n' "$live" "$auto" >> "$GITHUB_OUTPUT"
           printf 'EVENT: %s\nLIVE PUBLISHING ENABLED: %s\nSCHEDULED UPLOADS ENABLED: %s\n' "$GITHUB_EVENT_NAME" "$live" "$auto"
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$live" == true && "$auto" == true ]]; then
+          fallback=false
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$CLOUD_FALLBACK_REQUESTED" == true ]]; then
+            fallback=true
+          fi
+          printf 'fallback=%s\n' "$fallback" >> "$GITHUB_OUTPUT"
+          if [[ "$live" == true && "$auto" == true ]] && [[ "$GITHUB_EVENT_NAME" == schedule || "$fallback" == true ]]; then
             echo "live=true" >> "$GITHUB_OUTPUT"
-            echo "MODE: SCHEDULED PUBLISH"
+            echo "MODE: APPROVED DUE JOB PUBLISH"
           else
             echo "live=false" >> "$GITHUB_OUTPUT"
-            echo "MODE: READ-ONLY PLAN (non-schedule event or a gate is disabled)"
+            echo "MODE: READ-ONLY PLAN (no authorized trigger or a gate is disabled)"
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -61,6 +73,7 @@ jobs:
         env:
           LIVE_PUBLISHING_ENABLED: 'false'
           CLOUD_SCHEDULED_UPLOADS_ENABLED: 'false'
+          CLOUD_FALLBACK_REQUESTED: 'false'
           DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.DRIVE_SERVICE_ACCOUNT_JSON }}
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
           DRIVE_STATE_FILE_ID: ${{ secrets.DRIVE_STATE_FILE_ID }}
@@ -72,6 +85,7 @@ jobs:
         env:
           LIVE_PUBLISHING_ENABLED: ${{ steps.mode.outputs.live_config }}
           CLOUD_SCHEDULED_UPLOADS_ENABLED: ${{ steps.mode.outputs.auto_config }}
+          CLOUD_FALLBACK_REQUESTED: ${{ steps.mode.outputs.fallback }}
           DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.DRIVE_SERVICE_ACCOUNT_JSON }}
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
           DRIVE_STATE_FILE_ID: ${{ secrets.DRIVE_STATE_FILE_ID }}

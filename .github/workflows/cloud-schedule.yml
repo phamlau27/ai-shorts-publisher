@@ -1,7 +1,7 @@
 name: Cloud Publisher - Scheduled Worker
 on:
   schedule:
-    - cron: '2-57/5 * * * *'
+    - cron: '2-57/15 * * * *'
   push:
     branches: [main]
     paths:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       run_due:
-        description: 'Explicitly process one previously approved due job (false = read-only plan)'
+        description: 'Explicitly process up to four previously approved due jobs (false = read-only plan)'
         type: boolean
         default: false
         required: false
@@ -61,7 +61,6 @@ jobs:
         with:
           python-version: '3.12'
       - name: Offline safety tests
-        if: github.event_name != 'schedule'
         run: python -m unittest -v
       - name: Install Drive clients
         run: python -m pip install 'google-auth==2.63.5' 'requests==2.34.2'
@@ -80,7 +79,7 @@ jobs:
           YOUTUBE_CHANNEL_ID: ${{ secrets.YOUTUBE_CHANNEL_ID }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
         run: python cloud_scheduler.py
-      - name: Process at most one explicitly approved due job
+      - name: Process at most four explicitly approved due jobs
         if: steps.mode.outputs.live == 'true'
         env:
           LIVE_PUBLISHING_ENABLED: ${{ steps.mode.outputs.live_config }}

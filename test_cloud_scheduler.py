@@ -46,13 +46,14 @@ class SchedulerTests(unittest.TestCase):
         store.save.assert_not_called()
     @patch("cloud_scheduler.submit_one")
     @patch("cloud_scheduler.refresh_statuses", return_value=EMPTY)
-    def test_live_max_one(self, status, submit):
+    def test_live_multiple(self, status, submit):
         job2 = dict(self.job, job_id="another", video="another.mp4", video_sha256="b"*64)
         job2["approval_fingerprint"] = approval_fingerprint(job2)
         self.q["jobs"].append(job2)
         files = dict(FILES, **{"another.mp4":[dict(FILES[self.job["video"]][0],id="another")]})
-        self.assertEqual(tick(Mock(),files,self.q,EMPTY,ACCOUNTS,NOW,True,Mock()),1)
-        submit.assert_called_once()
+        submit.return_value = EMPTY
+        self.assertEqual(tick(Mock(),files,self.q,EMPTY,ACCOUNTS,NOW,True,Mock()),2)
+        self.assertEqual(submit.call_count,2)
 
     def test_structured_title_blocked(self):
         self.job["title"] = '{"source_language": "en"'

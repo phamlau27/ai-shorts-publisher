@@ -1,4 +1,4 @@
-"""Bounded periodic publishing worker. Read-only unless both gates and schedule event."""
+"""Bounded periodic publishing worker. Read-only unless both gates and a schedule or explicit fallback request."""
 import json
 import os
 import tempfile
@@ -11,8 +11,9 @@ from publisher import require, utc_time
 
 MAX_LATENESS = timedelta(hours=24)
 
-def live_allowed(event, live, auto):
-    return event == "schedule" and live == "true" and auto == "true"
+def live_allowed(event, live, auto, fallback=None):
+    authorized_event = event == "schedule" or (event == "workflow_dispatch" and fallback == "true")
+    return authorized_event and live == "true" and auto == "true"
 
 def plan(queue, files, state, accounts, now):
     eligible, stats = eligible_jobs(queue, files, state, accounts, now)
@@ -45,7 +46,8 @@ def tick(store, files, queue, state, accounts, now, live, adapter_factory):
 def main():
     import requests
     live = live_allowed(os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("LIVE_PUBLISHING_ENABLED"),
-                        os.environ.get("CLOUD_SCHEDULED_UPLOADS_ENABLED"))
+                        os.environ.get("CLOUD_SCHEDULED_UPLOADS_ENABLED"),
+                        os.environ.get("CLOUD_FALLBACK_REQUESTED"))
     try:
         session, folder = make_drive(live)
         state_id = os.environ.get("DRIVE_STATE_FILE_ID", "").strip()

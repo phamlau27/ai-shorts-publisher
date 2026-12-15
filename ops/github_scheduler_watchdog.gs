@@ -5,11 +5,11 @@
  * limited to this repository, Actions: Read and write. Never commit a PAT.
  * Run checkConnection() first (read-only), then installWatchdog() once.
  * installWatchdog does not dispatch an upload; future checks can dispatch
- * one already-approved due job only after 15 minutes without a worker run.
+ * a bounded batch of already-approved due jobs only after approximately five minutes without a worker run.
  * Run stopWatchdog() to turn off the backup.
  */
 const WORKFLOW_API = 'https://api.github.com/repos/phamlau27/ai-shorts-publisher/actions/workflows/cloud-schedule.yml';
-const STALE_MS = 15 * 60 * 1000;
+const STALE_MS = 4 * 60 * 1000;
 function props_() { return PropertiesService.getScriptProperties(); }
 function request_(url, method, payload) {
   const token = props_().getProperty('GITHUB_WATCHDOG_TOKEN');
@@ -59,7 +59,7 @@ function watchdogTick() {
     // Reserve cooldown before POST; a timeout must not immediately retry.
     p.setProperty('WATCHDOG_LAST_ATTEMPT', String(now));
     request_(WORKFLOW_API + '/dispatches', 'post', {ref:'main',inputs:{run_due:'true'}});
-    console.log('Fallback dispatch accepted; upload outcome is recorded by GitHub worker');
+    console.log('Primary scheduler dispatch accepted; upload outcome is recorded by GitHub worker');
   } finally { lock.releaseLock(); }
 }
 function stopWatchdog() {
@@ -73,5 +73,5 @@ function installWatchdog() {
   stopWatchdog();
   ScriptApp.newTrigger('watchdogTick').timeBased().everyMinutes(5).create();
   props_().setProperty('WATCHDOG_ENABLED','true');
-  console.log('Backup installed. No dispatch during installation.');
+  console.log('Primary scheduler installed. No dispatch during installation.');
 }

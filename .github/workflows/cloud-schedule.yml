@@ -31,8 +31,9 @@ jobs:
         run: |
           live=false
           auto=false
-          [[ "$LIVE_PUBLISHING_ENABLED" == true ]] && live=true
-          [[ "$CLOUD_SCHEDULED_UPLOADS_ENABLED" == true ]] && auto=true
+          [[ "$LIVE_PUBLISHING_ENABLED" =~ ^[[:space:]]*true[[:space:]]*$ ]] && live=true
+          [[ "$CLOUD_SCHEDULED_UPLOADS_ENABLED" =~ ^[[:space:]]*true[[:space:]]*$ ]] && auto=true
+          printf 'live_config=%s\nauto_config=%s\n' "$live" "$auto" >> "$GITHUB_OUTPUT"
           printf 'EVENT: %s\nLIVE PUBLISHING ENABLED: %s\nSCHEDULED UPLOADS ENABLED: %s\n' "$GITHUB_EVENT_NAME" "$live" "$auto"
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$live" == true && "$auto" == true ]]; then
             echo "live=true" >> "$GITHUB_OUTPUT"
@@ -69,8 +70,8 @@ jobs:
       - name: Process at most one explicitly approved due job
         if: steps.mode.outputs.live == 'true'
         env:
-          LIVE_PUBLISHING_ENABLED: ${{ vars.LIVE_PUBLISHING_ENABLED }}
-          CLOUD_SCHEDULED_UPLOADS_ENABLED: ${{ vars.CLOUD_SCHEDULED_UPLOADS_ENABLED }}
+          LIVE_PUBLISHING_ENABLED: ${{ steps.mode.outputs.live_config }}
+          CLOUD_SCHEDULED_UPLOADS_ENABLED: ${{ steps.mode.outputs.auto_config }}
           DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.DRIVE_SERVICE_ACCOUNT_JSON }}
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
           DRIVE_STATE_FILE_ID: ${{ secrets.DRIVE_STATE_FILE_ID }}

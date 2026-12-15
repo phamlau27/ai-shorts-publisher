@@ -2,6 +2,7 @@
 import json
 import os
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from cloud_approval import is_approved
@@ -39,10 +40,14 @@ def tick(store, files, queue, state, accounts, now, live, adapter_factory):
     if not jobs:
         print("SCHEDULED UPLOADS: 0 (no ready job)")
         return 0
-    for job in jobs:
+    count = 0
+    started = time.monotonic()
+    for job in jobs[:12]:
+        if count >= 4 or time.monotonic() - started >= 360:
+            break
         try:
             with tempfile.TemporaryDirectory(prefix="scheduled-publisher-") as tmp:
-                submit_one(store, state, job, files[job["video"]][0], adapter_factory(job["platform"]),
+                state = submit_one(store, state, job, files[job["video"]][0], adapter_factory(job["platform"]),
                            Path(tmp) / "video.mp4")
         except CheckError as exc:
             if str(exc) not in ("Video outside conservative Facebook Reel format.",
@@ -52,10 +57,9 @@ def tick(store, files, queue, state, accounts, now, live, adapter_factory):
                 raise
             print("JOB SKIPPED (pre-upload media validation):", job["job_id"], str(exc), flush=True)
             continue
-        print("SCHEDULED SUBMISSIONS: 1")
-        return 1
-    print("SCHEDULED SUBMISSIONS: 0 (media validation blocked)")
-    return 0
+        count += 1
+    print("SCHEDULED SUBMISSIONS:", count)
+    return count
 
 def main():
     import requests
